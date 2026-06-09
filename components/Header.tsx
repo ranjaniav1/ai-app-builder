@@ -1,7 +1,10 @@
-import { Zap } from 'lucide-react'
+import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs'
+import { ArrowRight, Zap } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import React from 'react'
+import { Button } from './ui/button'
+import PricingModal from './PricingModal'
 
 const Header = () => {
   return (
@@ -11,15 +14,31 @@ const Header = () => {
           <Image src={"/logo.png"} alt="smart AI logo" width={100} height={100} className='h-9 w-auto rounded-md' /></Link>
 
         <div className="flex item-center gap-5">
-          <Link href="/projects"
-            className='text-[13px] font-medium text-white/40 transition-colors hover:text-white/80'>Projects</Link>
+          <Show when="signed-in">
+            <Link href="/projects"
+              className='text-[13px] font-medium text-white/40 transition-colors hover:text-white/80'>Projects</Link>
+            <PricingModal>
 
-          <span className="inline-flex h-8 item-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-white/70">
+              <span className="inline-flex h-8 item-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-xs text-white/70">
 
-            <Zap className='h-3 w-3 fill-white/70'>
-              3 / 40 credits
-            </Zap>
-          </span>
+                <Zap className='h-3 w-3 fill-white/70'>
+                  3 / 40 credits
+                </Zap>
+              </span>
+            </PricingModal>
+            <UserButton />
+          </Show>
+
+          <Show when="signed-out">
+            <SignInButton mode='modal' >
+              <Button variant="ghost" size="sm" className="text-white/40">Sign In</Button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <Button size="sm" className="h-8 rounded-full font-semibold active:scale-95 px-4 pt-0.5 bg-white text-black">Get Started
+                <ArrowRight className="h-3 w-3 opacity-60" /></Button>
+            </SignUpButton>
+          </Show>
+
         </div>
       </nav>
     </header>

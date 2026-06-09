@@ -4,6 +4,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
 import Header from "@/components/Header";
+import { ClerkProvider } from "@clerk/nextjs";
 
 
 const lora = Lora({
@@ -35,22 +36,25 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+
     <html
       lang="en" suppressContentEditableWarning
     >
       <body className={`${lora.variable} ${dmSans.variable} font-sans`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem
-          disableTransitionOnChange>
-          <Header />
-          <main>
-            {children}
+        <ClerkProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem
+            disableTransitionOnChange>
+            <Header />
+            <main>
+              {children}
 
-          </main>
-        </ThemeProvider>
+            </main>
+          </ThemeProvider>
 
+        </ClerkProvider>
       </body>
     </html>
   );
