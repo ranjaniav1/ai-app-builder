@@ -36,7 +36,7 @@ export default function Home() {
   }, [prompt])
   const handleSubmit = () => {
     if (!prompt.trim() || !isSignedIn) return;
-    router.push(`/workplace?prompt=${encodeURIComponent(prompt.trim())}`)
+    router.push(`/workspace?prompt=${encodeURIComponent(prompt.trim())}`)
   }
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -93,7 +93,7 @@ export default function Home() {
               </span>
               {
                 isSignedIn ? (
-                  <Button>Generate</Button>
+                  <Button onClick={handleSubmit} disabled={!prompt.trim()} className="j+h-8 rounded-full px-5 font-semibold" variant={prompt.trim() ? "default" : "secondary"}>Generate<ArrowRight className="h-3.5 w-3.5" /></Button>
                 ) : (
                   <SignInButton mode="modal">
                     <Button className="h-8 rounded-full bg-white px-5 font-semibold">Generate<ArrowRight className="h-3.5 w-3.5" /></Button>
@@ -101,15 +101,17 @@ export default function Home() {
                 )
               }
             </div>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} className="rounded-full border border-white/8 bg-white/4 px-3 py-1.5 text-xs text-white/40 hover:border-white/15 hover:bg-white/8 hover:text-white/70" onClick={() => handleSuggestion(s)}
-                >{s}</button>
-              ))}
-            </div>
-
           </div>
+          {/* suggestion  */}
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} className="rounded-full border border-white/8 bg-white/4 px-3 py-1.5 text-xs text-white/40 hover:border-white/15 hover:bg-white/8 hover:text-white/70" onClick={() => handleSuggestion(s)}
+              >{s}</button>
+            ))}
+          </div>
+
         </div>
+
         <p className="mt-10 text-xs text-white/20">
           No credit card required · 10 free generations on sign up
         </p>
