@@ -8,7 +8,7 @@ interface PricingModalProps {
 }
 const PricingModal = ({ children, reason = "upgrade" }: PricingModalProps) => {
 
-    const title = reason === "credits" ? "Yo're out of credit" : "Upgrade your plan"
+    const title = reason === "credits" ? "You're out of credit" : "Upgrade your plan"
     const description = reason === "credits" ? "You've used all your credits. Upgrade to keep building." : "Choose a plan that fits how much you build"
     return (
         <Dialog>

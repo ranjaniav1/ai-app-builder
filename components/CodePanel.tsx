@@ -11,8 +11,9 @@ import {
 } from "@codesandbox/sandpack-react";
 import { dracula } from "@codesandbox/sandpack-themes";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Code2, Eye } from 'lucide-react';
-
+import { AlertTriangle, Code2, Eye, Wand2 } from 'lucide-react';
+import { RingLoader } from "react-spinners"
+import { Button } from './ui/button';
 // ─── Placeholder ──────────────────────────────────────────────────────────────
 
 const PLACEHOLDER_FILES = {
@@ -77,13 +78,25 @@ interface CodePanelProps {
     isProUser: boolean;
 }
 function SandPackInner({
-    fileData, isGenerating, activeTab, setActiveTab
+    fileData,
+    isGenerating,
+    activeTab,
+    setActiveTab,
+    isImproving,
+    statusLog,
+    onFixError
 }: {
-    fileData: FileData | null, isGenerating: boolean, activeTab: ActiveTab, setActiveTab: (t: ActiveTab) => void;
+    fileData: FileData | null,
+    isGenerating: boolean,
+    activeTab: ActiveTab,
+    setActiveTab: (t: ActiveTab) => void;
+    isImproving: boolean;
+    statusLog: StatusStep[];
+    onFixError: (error: string) => Promise<void>
 }) {
     const { sandpack, listen } = useSandpack()
-    // todo:listen -imported from usesandpack for err detection
-
+    const [previewError, setPreviewError] = useState<string | null>(null)
+    const unsubscribeRef = useRef<(() => void) | null>(null)
     // ---push file updates into sandpack without emounting---
     // we say sandpackprovider on the file PATH SET only.
     // when file contents change(after genration ),we push them via updateFile()
@@ -101,6 +114,41 @@ function SandPackInner({
         }
         prevFileRef.current = fileData.files
     }, [fileData?.files])
+    useEffect(() => {
+        if (fileData) setActiveTab("preview")
+
+    }, [fileData])
+
+    useEffect(() => { if (isGenerating) setPreviewError(null) }, [isGenerating])
+    // Listen for Sandpack runtime errors
+    useEffect(() => {
+        unsubscribeRef.current = listen((msg) => {
+            if (
+                msg.type === "action" &&
+                "action" in msg &&
+                msg.action === "show-error"
+            ) {
+                const errMsg =
+                    "message" in msg && typeof msg.message === "string"
+                        ? msg.message
+                        : "An error occurred in the preview.";
+                setPreviewError(errMsg);
+                return;
+            }
+            if (msg.type === "compile") {
+                const errMsg =
+                    "message" in msg && typeof msg.message === "string"
+                        ? msg.message
+                        : "Compile error in preview.";
+                setPreviewError(errMsg);
+                return;
+            }
+            if (msg.type === "success") {
+                setPreviewError(null);
+            }
+        });
+        return () => unsubscribeRef.current?.();
+    }, [listen]);
     return (
         <Tabs value={activeTab}
             onValueChange={(v) => setActiveTab(v as ActiveTab)}
@@ -121,13 +169,29 @@ function SandPackInner({
                 {/* TODO:Download ZIP button */}
             </div>
 
-            <div className='relative flex-1 overflow-hidden h-full'>
+            {/* Content area */}
+            <div className="relative flex-1 overflow-hidden h-full">
+                {(isGenerating || isImproving) && (
+                    <div className="absolute inset-0 z-[999] flex flex-col items-center justify-center gap-6 bg-[#0a0a0a]/85 backdrop-blur-sm">
+                        <RingLoader color="#60a5fa" size={64} speedMultiplier={0.8} />
+                        <div className="flex flex-col items-center gap-1.5">
+                            <p className="text-sm font-medium text-white/60">
+                                {isImproving ? "Improving with AI Agent..." : (statusLog[statusLog.length - 1]?.label ?? "Generating...")}
+                            </p>
+                            <p className="text-xs text-white/20">
+                                This usually takes 10–20 seconds
+                            </p>
+                        </div>
+                    </div>
+                )}
+
                 <SandpackLayout
                     style={{
                         height: "100vh",
-                        display: "flex",
-                        flexDirection: "column",
+                        // display: "flex",
+                        // flexDirection: "column",
                         border: "none",
+                        borderRadius: 0,
                         background: "transparent"
                     }}
                 >
@@ -168,7 +232,32 @@ function SandPackInner({
                     </TabsContent>
 
                 </SandpackLayout>
+
             </div>
+            {previewError && !isGenerating && activeTab === "preview" && (
+
+                <div className="absolute inset-x-0 -bottom-3 z-20 border-t border-red-500/20 bg-red-950/99 p-4 pb-6">
+                    <div className="flex items-center gap-2.5">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400/70" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-red-400/80">
+                                Preview error
+                            </p>
+                            <p className="break-all text-[11px] text-red-300/50">
+                                {previewError}
+                            </p>
+                        </div>
+                        <Button
+                            onClick={() => onFixError(previewError)}
+                            variant="destructive"
+                            size={"sm"}
+                        >
+                            <Wand2 className="h-3 w-3" />
+                            Fix with AI
+                        </Button>
+                    </div>
+                </div>
+            )}
         </Tabs >
     )
 
@@ -178,6 +267,10 @@ export function CodePanel({
     isGenerating,
     statusLog,
     onFilePatch,
+    onFixError,
+    appTitle,
+    isImproving,
+    isProUser
 }: CodePanelProps) {
     const [activeTab, setActiveTab] = useState<ActiveTab>("preview")
 
@@ -200,7 +293,14 @@ export function CodePanel({
                 options={{
                     externalResources: ["https://cdn.tailwindcss.com"], recompileMode: "delayed", recompileDelay: 500,
                 }}>
-                <SandPackInner activeTab={activeTab} fileData={fileData} isGenerating={isGenerating} setActiveTab={setActiveTab} />
+                <SandPackInner
+                    activeTab={activeTab}
+                    statusLog={statusLog}
+                    fileData={fileData}
+                    isGenerating={isGenerating}
+                    setActiveTab={setActiveTab}
+                    isImproving={isImproving}
+                    onFixError={onFixError} />
             </SandpackProvider></div>
     )
 }

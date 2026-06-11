@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { db } from "@/lib/prisma";
 import { CREDIT_COST_PER_GENERATION } from "@/lib/constants";
 import type { Message, FileData } from "@/types/workspace";
+import { aj } from "@/lib/arcjet";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
@@ -29,6 +30,50 @@ function extractThoughtLabel(text: string): string | null {
   return null;
 }
 
+async function createGeminiStream(contents: any) {
+  const models = [
+    "gemini-3.5-flash",
+    "gemini-3.1-pro-preview",
+    "gemini-2.5-flash",
+  ];
+
+  let lastError;
+
+  for (const model of models) {
+    try {
+      console.log(`Trying Gemini model: ${model}`);
+
+      const stream = await ai.models.generateContentStream({
+        model,
+        contents,
+        config: {
+          systemInstruction: SYSTEM_PROMPT,
+          temperature: 0.7,
+          responseMimeType: "application/json",
+          thinkingConfig: {
+            includeThoughts: true,
+          },
+        },
+      });
+
+      console.log(`Using Gemini model: ${model}`);
+
+      return stream;
+
+    } catch (error: any) {
+      lastError = error;
+
+      if (error?.status === 503) {
+        console.log(`${model} unavailable, switching model...`);
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  throw lastError;
+}
 // ─── npm validation ───────────────────────────────────────────────────────────
 
 async function validateDependencies(
@@ -144,20 +189,21 @@ export async function POST(request: NextRequest) {
   //   body: JSON.stringify(body),
   // });
 
-  // const lastUserMessage =
-  //   [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
-  // const decision = await aj.protect(arcjetReq, {
-  //   requested: 1,
-  //   userId: clerkId,
-  //   detectPromptInjectionMessage: lastUserMessage,
-  // });
+  const lastUserMessage =
+    [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const decision = await aj.protect(request, {
+    requested: 1,
+    userId: clerkId,
+    detectPromptInjectionMessage: lastUserMessage,
+  });
 
-  // if (decision.isDenied()) {
-  //   return Response.json(
-  //     { message: decision.reason?.type ?? "Request blocked" },
-  //     { status: 429 }
-  //   );
-  // }
+  if (decision.isDenied()) {
+    // return the reason type as the message - rate limit,bot,promptInjection etc
+    return Response.json(
+      { message: decision.reason?.type ?? "Request blocked" },
+      { status: 429 }
+    );
+  }
 
   const user = await db.user.findUnique({
     where: { clerkId: clerkId },
@@ -180,19 +226,19 @@ export async function POST(request: NextRequest) {
 
       try {
         const contents = buildContents(messages, fileData);
-
-        const geminiStream = await ai.models.generateContentStream({
-          model: "gemini-3.5-flash",
-          contents,
-          config: {
-            systemInstruction: SYSTEM_PROMPT,
-            temperature: 0.7,
-            responseMimeType: "application/json",
-            thinkingConfig: {
-              includeThoughts: true,
-            },
-          },
-        });
+        const geminiStream = await createGeminiStream(contents)
+        // const geminiStream = await ai.models.generateContentStream({
+        //   model: "gemini-3.5-flash",
+        //   contents,
+        //   config: {
+        //     systemInstruction: SYSTEM_PROMPT,
+        //     temperature: 0.7,
+        //     responseMimeType: "application/json",
+        //     thinkingConfig: {
+        //       includeThoughts: true,
+        //     },
+        //   },
+        // });
 
         let accumulated = ""; // final JSON output
         let lastEmitTime = 0; // throttle thought emissions
@@ -281,7 +327,7 @@ export async function POST(request: NextRequest) {
         const [workspace] = await db.$transaction([
           workspaceId
             ? db.workspace.update({
-              where: { id: workspaceId, userId:user.id },
+              where: { id: workspaceId, userId: user.id },
               data: {
                 messages: updatedMessages as never,
                 fileData: newFileData as never,
@@ -289,7 +335,7 @@ export async function POST(request: NextRequest) {
             })
             : db.workspace.create({
               data: {
-                userId:user.id,
+                userId: user.id,
                 title: aiTitle ?? lastUserMessage.content.slice(0, 80),
                 messages: updatedMessages as never,
                 fileData: newFileData as never,

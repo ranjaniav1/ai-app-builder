@@ -1,12 +1,16 @@
-'use client '
+'use client'
 import { Message, StatusStep } from '@/types/workspace';
 import React, { useEffect, useRef, useState } from 'react'
 import { BlueTitle } from './reusable';
 import PricingModal from './PricingModal';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
-import { ArrowUp, Loader2, Paperclip, Square } from 'lucide-react';
+import { ArrowUp, Loader2, Paperclip, Sparkles, Square, X } from 'lucide-react';
 import { Button } from './ui/button';
+import { useUser } from '@clerk/nextjs';
+import ReactMarkdown from "react-markdown";
+import { createClient } from '@supabase/supabase-js'
+import { toast } from 'sonner';
 interface ChatPanelProps {
   messages: Message[];
   isGenerating: boolean;
@@ -18,8 +22,11 @@ interface ChatPanelProps {
   userId: string;
   workspaceId: string | null;
   appTitle: string | null;
+  onStop: () => void
 }
-
+const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+)
 const ChatPanel = ({
   messages,
   isGenerating,
@@ -30,25 +37,23 @@ const ChatPanel = ({
   onGenerate,
   userId,
   workspaceId,
-  appTitle
+  appTitle,
+  onStop
 }: ChatPanelProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const { user } = useUser()
+
   const [input, setInput] = useState("")
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const hasAutoSubmittedRef = useRef(false)
   const noCredits = credits <= 0;
   const canSubmit = input.trim().length > 0 && !isGenerating && !isImproving && !noCredits;
 
-  const msgs = [
-    {
-      role: "user", content: "najbshd"
-    }, {
-      role: "assistant", content: "jndjhbsa"
-    }
-  ]
-  const statususes = [{ label: "plannning", status: "done" }, { label: "njsd", status: "done" }, { label: "kmdk", status: "running" }]
 
   // Auto-resize textarea
   useEffect(() => {
@@ -78,8 +83,8 @@ const ChatPanel = ({
     const trimmed = input.trim();
     if (!trimmed || isGenerating || isImproving || noCredits) return;
     setInput("");
-    // setPendingImageUrl(null);
-    await onGenerate(trimmed);
+    setPendingImageUrl(null);
+    await onGenerate(trimmed, pendingImageUrl ?? undefined)
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -88,6 +93,31 @@ const ChatPanel = ({
       handleSubmit();
     }
   };
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith("image/")) return;
+    setIsUploading(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const path = `${userId}/${workspaceId ?? "new"}/${Date.now()}.${ext}`;
+      const { error } = await supabase.storage
+        .from("workspace_image")
+        .upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage
+        .from("workspace_image")
+        .getPublicUrl(path);
+      setPendingImageUrl(data.publicUrl);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      toast.error(msg)
+    } finally {
+      setIsUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+
   return (
     <div className="flex w-[320px] shrink-0 flex-col bg-[#0d0d0d]">
       {/* Header */}
@@ -124,90 +154,148 @@ const ChatPanel = ({
         )}
         <div className="space-y-4">
           {messages.map((msg, i) => (
-            <div key={i}>
+            <div key={`${msg.role}-${i}`}>
               {msg.role === "user" ? (
-                <div className='flex items-start justify-end gap-2'>
-                  <div className='max-w-[85%] space-y-1.5'>
-                    {/* TODO:show msg imgurl thumbail if present */}
+                <div className="flex items-start justify-end gap-2">
+
+                  <div className="max-w-[85%] space-y-1.5">
+
                     {msg.imageUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={msg.imageUrl}
                         alt="uploaded"
                         className="max-h-40 w-full rounded-lg object-cover"
                       />
                     )}
-                    <div className='rounded-2xl rounded-br-sm bg-white/10 px-3.5 py-2.5'>
-                      <p className='text-[13px] leading-relaxed text-white/80 wrap-break-word'>{msg.content}</p>
 
+                    <div className="rounded-2xl rounded-br-sm bg-white/10 px-3.5 py-2.5">
+                      <p className="text-[13px] leading-relaxed text-white/80">
+                        {msg.content}
+                      </p>
                     </div>
+
                   </div>
+
+
+                  {user?.imageUrl ? (
+                    <img
+                      src={user.imageUrl}
+                      alt="you"
+                      className="mt-0.5 h-6 w-6 rounded-full"
+                    />
+                  ) : (
+                    <div className="mt-0.5 h-6 w-6 rounded-full bg-white/10 text-center text-xs">
+                      {user?.firstName?.[0] ?? "U"}
+                    </div>
+                  )}
+
                 </div>
+
               ) : (
+
                 <div className="flex items-start gap-2">
+
                   <Image
                     src="/logo.png"
-                    alt="Forge"
+                    alt="Smart"
                     width={24}
                     height={24}
                     className="mt-0.5 h-6 w-6 shrink-0 rounded-md"
                   />
-                  <div className='min-w-0 rounded-2xl rounded-tl-sm bg-white/5 px-3 py-2.5'>
-                    <p className='text-[13px] leading-relaxed text-white/70 wrap-break-word'>{msg.content}</p>
+
+                  <div className="prose prose-sm prose-invert max-w-none text-[13px] leading-relaxed text-white/70 wrap-break-word [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_code]:text-blue-300/80 [&_code]:text-xs [&_li]:my-0.5 [&_p]:my-1 [&_ul]:my-1">
+                    {/* <p className="text-[13px] text-white/70">
+                      {msg.content}
+                    </p> */}
+                    <ReactMarkdown>{msg.content}</ReactMarkdown>
                   </div>
+
                 </div>
+
               )}
             </div>
-          ))
-          }
-        </div>
+          ))}
 
-        {/* status steps-generating  */}
-        {isGenerating && <div className="flex items-start gap-2">
-          <Image src="/logo.png" alt="smart" width={24} height={24} className="mt-0.5 h-6 w-6 shrink-0 rounded-md" />
+          {/* status steps-generating  */}
+          {isGenerating && (
+            <div className="flex items-start gap-2">
+              <Image src="/logo.png" alt="smart" width={24} height={24} className="mt-0.5 h-6 w-6 shrink-0 rounded-md" />
 
-          <div className='rounded-2xl rounded-tl-sm bg-white/5 px-3.5 py-3'>
-            <div className='space-y-2'>{statusLog.map((step, i) => (
-              <div key={i} className="flex items-center gap-2.5">
-                <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                  {step.status === "running" ? (
-                    <Loader2 className="h-3 w-3 animate-spin text-blue-400/80" />
-                  ) : (
-                    <svg
-                      className="h-3 w-3 text-white/25"
-                      viewBox="0 0 12 12"
-                      fill="none"
-                    >
-                      <path
-                        d="M2 6l3 3 5-5"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  )}
+              <div className='rounded-2xl rounded-tl-sm bg-white/5 px-3.5 py-3'>
+                <div className='space-y-2'>
+                  {statusLog.map((step, i) => (
+                    <div key={i} className="flex items-center gap-2.5">
+                      <div className="flex h-4 w-4 shrink-0 items-center justify-center">
+                        {step.status === "running" ? (
+                          <Loader2 className="h-3 w-3 animate-spin text-blue-400/80" />
+                        ) : (
+                          <svg
+                            className="h-3 w-3 text-white/25"
+                            viewBox="0 0 12 12"
+                            fill="none"
+                          >
+                            <path
+                              d="M2 6l3 3 5-5"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        )}
+                      </div>
+                      <span
+                        className={cn(
+                          "text-[12px] transition-colors duration-300",
+                          step.status === "running"
+                            ? "text-white/75"
+                            : "text-white/25"
+                        )}
+                      >
+                        {step.label}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <span
-                  className={cn(
-                    "text-[12px] transition-colors duration-300",
-                    step.status === "running"
-                      ? "text-white/75"
-                      : "text-white/25"
-                  )}
-                >
-                  {step.label}
-                </span>
               </div>
-            ))}
             </div>
-          </div>
+          )}
         </div>
-        }
       </div>
+      {/* No-credits upgrade banner */}
+      {noCredits && (
+        <div className="mx-3 mb-2 rounded-xl border border-red-500/15 bg-red-950/40 px-4 py-3">
+          <p className="mb-2 text-[12px] font-medium text-red-400/80">
+            You&apos;ve used all your credits
+          </p>
+          <PricingModal reason="credits">
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full text-xs active:scale-95 cursor-pointer bg-white text-black px-3">
+              <Sparkles className="h-3 w-3" />
+              Upgrade plan
+            </span>
+          </PricingModal>
+        </div>
+      )}
 
       <div className="border-t border-white/6 p-3">
-        {/* TODO:pending img preview thumbnail with X remove btn */}
+        {/* Input */}
+        {pendingImageUrl && (
+          <div className="relative mb-2 w-fit">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={pendingImageUrl}
+              alt="pending upload"
+              className="h-16 w-16 rounded-lg object-cover"
+            />
+            <button
+              onClick={() => setPendingImageUrl(null)}
+              className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/80 text-white/60 hover:text-white"
+            >
+              <X className="h-2.5 w-2.5" />
+            </button>
+          </div>
+        )}
+
         <div className={cn("rounded-xl border bg-white/4 transition-colors",
           isGenerating || isImproving || noCredits
             ? "border-white/4 opacity-60" : "border-white/8 hover:border-white/12"
@@ -239,48 +327,58 @@ const ChatPanel = ({
             <Button
               variant="ghost"
               size="icon"
-              disabled
-              // onClick={() => fileRef.current?.click()}
-              // disabled={isGenerating || isImproving || isUploading || noCredits}
+              onClick={() => fileRef.current?.click()}
+              disabled={isGenerating || isImproving || isUploading || noCredits}
               className="h-7 w-7 rounded-lg text-white/25 hover:bg-white/6 hover:text-white/50 disabled:opacity-40"
             >
-              <Paperclip className="h-3.5 w-3.5" />
-
+              {isUploading ? (
+                <Loader2 className='h-3.5 w-3.5 animate-spin' />
+              ) : (
+                <Paperclip className="h-3.5 w-3.5" />
+              )}
             </Button>
+
+
+            <input ref={fileRef}
+              type="file"
+              accept='image/*'
+              className="hidden"
+              onChange={handleFileChange} />
 
 
             {/* Stop button — shown while generating or improving */}
+            {isGenerating || isImproving ? (
+              <Button size="icon" onClick={onStop} className="h-7 w-7 rounded-lg bg-white/10 text-white/60 hover:bg-white/20 hover:text-white active:scale-95 transition-all">
+                <Square className="h-3 w-3 fill-current" />
+              </Button>) : (
+              <Button
+                size="icon"
+                onClick={handleSubmit}
+                disabled={!canSubmit}
+                className={cn(
+                  "h-7 w-7 rounded-lg transition-all",
+                  canSubmit
+                    ? "bg-white text-black hover:bg-white/90 active:scale-95"
+                    : "bg-white/8 text-white/20 shadow-none"
+                )}
+              >
+                {isGenerating || isImproving ? (
+                  <Loader2 className='h-3.5 w-3.5 animate-spin' />
+                ) : (
 
-            <Button
-              size="icon"
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              className={cn(
-                "h-7 w-7 rounded-lg transition-all",
-                canSubmit
-                  ? "bg-white text-black hover:bg-white/90 active:scale-95"
-                  : "bg-white/8 text-white/20 shadow-none"
-              )}
-            >
-              {isGenerating || isImproving ? (
-                <Loader2 className='h-3.5 w-3.5 animate-spin' />
-              ) : (
-
-                <ArrowUp className="h-3.5 w-3.5" />
-              )}
-            </Button>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                )}
+              </Button>)}
 
           </div>
         </div>
         <p className="mt-1.5 text-center text-[10px] text-white/15">
-
+          {isGenerating || isImproving
+            ? "Click ■ to stop generation"
+            : "⏎ to send · Shift+⏎ for new line"}
         </p>
       </div>
     </div >
-
-
-
-
   )
 }
 

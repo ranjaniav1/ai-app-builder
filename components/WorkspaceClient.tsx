@@ -14,6 +14,15 @@ interface WorkspaceClientProps {
 }
 
 function parseMessages(raw: unknown): Message[] {
+    if (!raw) return [];
+
+    if (typeof raw === "string") {
+        try {
+            raw = JSON.parse(raw);
+        } catch {
+            return [];
+        }
+    }
     if (!Array.isArray(raw)) return [];
     return raw.filter(
         (m): m is Message =>
@@ -37,13 +46,13 @@ const WorkspaceClient = ({
 
 
     const [workspaceId, setWorkspaceId] = useState<string | null>(workspace?.id ?? null)
-    const [messages, setMessages] = useState<Message[]>([])
+    const [messages, setMessages] = useState<Message[]>(parseMessages(workspace?.messages))
     const [credits, setCredits] = useState(userCredits)
 
-    const [fileData, setFileData] = useState<FileData | null>(null)
+    const [fileData, setFileData] = useState<FileData | null>(parseFileData(workspace?.fileData))
     const [isGenerating, setIsGenerating] = useState(false);
     const [statusLog, setStatusLog] = useState<StatusStep[]>([]);
-
+    const [isImproving, setIsImproving] = useState(false)
     // AbortController refs — used to cancel in-flight streams
     const generateAbortRef = useRef<AbortController | null>(null);
     const improveAbortRef = useRef<AbortController | null>(null);
@@ -105,12 +114,14 @@ const WorkspaceClient = ({
             setMessages((prev) => [...prev, userMessage]);
             setIsGenerating(true);
             setStatusLog([{ label: "Thinking…", status: "running" }]);
-
+            // create a fresh AbortController for this req
+            const abortController = new AbortController()
+            generateAbortRef.current = abortController
             try {
                 const res = await fetch("/api/gen-ai-code", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    // signal: abortController.signal,
+                    signal: abortController.signal,
                     body: JSON.stringify({
                         workspaceId: currentWorkspaceId,
                         userId,
@@ -201,6 +212,11 @@ const WorkspaceClient = ({
         // fileData intentionally omitted — read via fileDataRef
 
     )
+
+    const handleStop = useCallback(() => {
+        generateAbortRef.current?.abort()
+        improveAbortRef.current?.abort()
+    }, [])
     return (
         <div className="flex h-[calc(100vh-4rem)] overflow-hidden bg-[#0a0a0a]">
             <ChatPanel messages={messages}
@@ -209,6 +225,7 @@ const WorkspaceClient = ({
                 statusLog={statusLog}
                 credits={credits}
                 initialPrompt={initialPrompt}
+                onStop={handleStop}
                 onGenerate={handleGenerate}
                 userId={userId}
                 workspaceId={workspaceId}
@@ -220,9 +237,12 @@ const WorkspaceClient = ({
                 statusLog={statusLog}
                 onFilePatch={handleFilePatch}
                 onImprove={async () => { }}
-                onFixError={async () => { }}
-                appTitle={null}
-                isImproving={false}
+                onFixError={async (error) => {
+                    await handleGenerate(
+                        `There is an error in the preview:\n\n\`\`\`\n${error}\n\`\`\`\n\nPlease fix it`
+                    )
+                }} appTitle={null}
+                isImproving={isImproving}
                 isProUser={false} />
 
         </div>
