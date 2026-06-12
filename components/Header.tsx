@@ -40,7 +40,8 @@ const Header = async () => {
                   <Zap className="h-3.5 w-3.5 fill-white/70" />
 
                   <span>
-                    {user.credits}/{PLANS[user.plan as Plan].credits} credits
+                    {/* {user.credits}/{PLANS[user.plan as Plan].credits} credits */}
+                    {user.credits} credits
                   </span>
 
                 </span>
