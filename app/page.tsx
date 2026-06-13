@@ -127,7 +127,7 @@ export default function Home() {
             </div>
 
             <div className="mx-auto flex h-6 w-64 items-center justify-center rounded-md bg-white/5 px-3">
-              <span className="text-xs text-white/25">forge.app/workspace</span>
+              <span className="text-xs text-white/25">makora-ai.vercel.app/workspace</span>
             </div>
           </div>
 
