@@ -15,7 +15,8 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ProjectSummary } from "@/actions/projects";
+import { ProjectSummary } from "@/types/projects";
+import { deleteProject } from "@/action/projects";
 
 
 // ─── Props ────────────────────────────────────────────────────────────────────
