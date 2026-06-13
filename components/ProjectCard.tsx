@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Trash2, MessageSquare } from "lucide-react";
 import { DeleteProjectModal } from "./DeleteProjectModal";
+import { ProjectSummary } from "@/types/projects";
 
 
 interface ProjectCardProps {

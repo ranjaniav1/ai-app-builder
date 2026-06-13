@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/prisma";
-import type { ProjectSummary } from "@/types/project";
+import { ProjectSummary } from "@/types/projects";
 
 // ─── Get all workspaces for the current user ──────────────────────────────────
 
