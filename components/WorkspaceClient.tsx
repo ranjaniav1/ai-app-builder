@@ -9,7 +9,7 @@ const ChatPanel = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="w-[320px] bg-[#0d0d0d]" />
+            <div className="w-[320px] h-[calc(100vh-4rem)] bg-[#0d0d0d]" />
         )
     }
 )
@@ -19,7 +19,7 @@ const CodePanel = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="flex-1 grid place-items-center bg-[#0a0a0a]">
+            <div className="flex-1 h-[calc(100vh-4rem)] grid place-items-center bg-[#0a0a0a]">
                 Loading preview...
             </div>
         )
