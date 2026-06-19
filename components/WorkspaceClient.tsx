@@ -1,10 +1,30 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from 'react';
-import CodePanel from './CodePanel'
 import { FileData, Message, StatusStep, WorkspaceData } from '@/types/workspace';
-import ChatPanel from './ChatPanel';
 import { MIN_CREDITS_TO_GENERATE } from '@/lib/constants';
 import { toast } from "sonner"
+import dynamic from 'next/dynamic';
+const ChatPanel = dynamic(
+    () => import("./ChatPanel"),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="w-[320px] bg-[#0d0d0d]" />
+        )
+    }
+)
+
+const CodePanel = dynamic(
+    () => import("./CodePanel"),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="flex-1 grid place-items-center bg-[#0a0a0a]">
+                Loading preview...
+            </div>
+        )
+    }
+)
 interface WorkspaceClientProps {
     initialPrompt: string | null;
     workspace: WorkspaceData | null;
