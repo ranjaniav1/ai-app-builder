@@ -5,25 +5,12 @@ import { MIN_CREDITS_TO_GENERATE } from '@/lib/constants';
 import { toast } from "sonner"
 import dynamic from 'next/dynamic';
 const ChatPanel = dynamic(
-    () => import("./ChatPanel"),
-    {
-        ssr: false,
-        loading: () => (
-            <div className="w-[320px] h-[calc(100vh-4rem)] bg-[#0d0d0d]" />
-        )
-    }
+    () => import("./ChatPanel")
+
 )
 
 const CodePanel = dynamic(
     () => import("./CodePanel"),
-    {
-        ssr: false,
-        loading: () => (
-            <div className="flex-1 h-[calc(100vh-4rem)] grid place-items-center bg-[#0a0a0a]">
-                Loading preview...
-            </div>
-        )
-    }
 )
 interface WorkspaceClientProps {
     initialPrompt: string | null;
